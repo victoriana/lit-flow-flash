@@ -1,6 +1,6 @@
 # lit-flow-flash
 
-**lit-flow-flash** pairs flow reading with flash compression: pick The Mysteries of Udolpho or The Great Gatsby, it draws a randomized, sentence-bounded excerpt of up to 100 words (rerollable), and flash-write an **Epigram** (15–25 words) that echoes the passage's voice, carries its motifs forward, and reinterprets them in a new context. A fact-based coach scores your epigram against that excerpt and tracks clarity and style trends across your run and in local state.
+**lit-flow-flash** pairs flow reading with flash compression: pick The Mysteries of Udolpho or The Great Gatsby, it draws a randomized, sentence-bounded excerpt of up to 100 words (rerollable), and you flash-write an **Epigram** (15–25 words) that echoes the passage's voice, carries its motifs forward, and reinterprets them in a new context. A fact-based coach scores your epigram against that excerpt and tracks clarity and style trends across your run and in local state.
 
 ## Why it works
 
