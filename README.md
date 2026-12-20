@@ -1,110 +1,74 @@
 # lit-flow-flash
 
-Instead of letting generative content ad infinitum fragment your attention, you flow-read quality literature deliberately, then flash-write a short piece that echoes its style, borrows its motifs, and reinterprets them in a new context. You choose the form: an **Epigram** (15-25 words), a **Vignette** (30-50 words), or a **Drabble** (exactly 100 words). **lit-flow-flash** acts as an honest, fact-based coach that scores your prose against the passage you read, tracking clarity trends over time to help transform expansive, dreamlike, evocative reading into concise, precise, poignant writing.
+Instead of letting generative content ad infinitum fragment your attention, you pick a book from a closed public-domain pair, draw a sentence-bounded excerpt of up to 100 words, and flash-write an **Epigram** (15–25 words) that echoes its style, borrows its motifs, and reinterprets them in a new context. **lit-flow-flash** acts as a fact-based coach that scores your epigram against the excerpt, tracking clarity and style trends across your run and in local state.
 
 ## Why it works
 
-**lit-flow-flash** joins focused reading and deliberate writing into a single practice, and measures the result.
+**lit-flow-flash** joins deliberate reading and flash compression into a single loop—without form pickers or manual boundary hunting.
 
-The flow-read is deliberate immersion in public-domain prose. You anchor your attention to a specific passage from a curated corpus of real texts — the app never displays or generates excerpts. You read your physical book, then prove you know where your section begins and ends by pasting two short fragments that each match **exactly once** in the entire work. Only after you confirm those boundaries does the app reveal the text between them, then prompt you to write.
+The excerpt engine draws verbatim public-domain text from Project Gutenberg and slices a random passage locally (up to 100 words, snapped to sentence boundaries, with `r` / `reroll` support). No start/end phrase entry is required.
 
-The subsequent piece forces distillation:
-- An **Epigram** leaves room for a single focused observation delivered in a single breath.
-- A **Vignette** leaves room for a short atmospheric scene built across two to four fluid sentences.
-- A **Drabble** demands a complete miniature story with sustained prose and a distinct turn.
+The writing target is fixed to **Epigram** (15–25 words): a single focused flash insight delivered in one conversational breath. Sage tone is welcome; edict-like commands (*never*, *always*, *must*) are penalized during evaluation.
 
-No word is filler. Every word must earn its place by echoing the tone of what you read, by carrying a motif forward, and by reinterpreting a concept into something new. This is not a summary; it is a creative transposition.
-
-The coach closes the loop with strict, fact-based feedback: how well did your piece match the author's style? Which motifs did you recall? Did your reinterpretation feel fresh or derivative? Over time, you see your clarity trends — whether you are getting better at holding, distilling, and transforming syntax into spoken or written muscle memory.
+No word is filler. Every word must earn its place by echoing the tone of what you read, carrying a motif forward, and reinterpreting it without verbatim copying. At exit, the coach summarizes your run's score progression, strongest/weakest criteria, and next focus.
 
 ## Try it yourself
 
-See [sample-session2.md](sample-session.md) for a full read→write→judge transcript — a deliberately shoddy epigram scored against F. Scott Fitzgerald.
+See [sample-session2.md](sample-session.md) for a read→write→judge transcript illustrating epigram scoring against F. Scott Fitzgerald.
 
 ---
 
-## The 8-step flow
+## The session loop
 
-The app enforces a strict sequential loop. Nothing is displayed to you until you have verified what you read:
-
-1. **Select exact title** — one of the works given in *Corpus* section below, which you must already have read
-2. **Paste opening fragment** — a few words that uniquely identify a location in the text
-3. **Paste closing fragment** — similarly unique, and must come after the opening
-4. **Echo confirmation** — app prints both fragments back to you
-5. **Echo the sliced span** — app prints the actual text between your two boundary fragments
-6. **Select form** — epigram (15–25 words), vignette (30–50 words), drabble (exactly 100 words)
-7. **Write your piece** — adhering to correct format after making syre the sliced span is read well
-8. **Evaluate** — LLM scores your submission across five metrics described below in *Scoring & State* for a total score out of 50.
+1. **Select a book** — *The Mysteries of Udolpho* or *The Great Gatsby*.
+2. **Load & extract excerpt** — corpus loads from cache (or Project Gutenberg); a random sentence-bounded passage (up to 100 words) is sliced locally.
+3. **Accept or reroll** — press **Enter** to keep the excerpt, or **`r`** / **`reroll`** to draw another.
+4. **Draft epigram** — write **15–25 words** (enforced by the CLI before judging).
+5. **Evaluate & save** — Gemini scores the epigram across five 0–10 metrics (out of 50) and appends the session to `.state/<USER_ID>.json`.
+6. **Repeat or exit** — press **Enter** for another round, or type **`exit`** / **`quit`** / **`:q`** to print the closing trend summary for the current run.
 
 ## Corpus
 
-The app draws verbatim excerpts from a curated canon of public-domain novels, all available on Project Gutenberg US:
+The app draws verbatim excerpts from a closed two-book public-domain canon on Project Gutenberg US:
 
-### Glam Lit — F. Scott Fitzgerald
-
-| Title | Year | Pages | PG ID |
+| Title | Author | Year | PG ID |
 |---|---|---|---|
-| *This Side of Paradise* | 1920 | 190 | [805](https://www.gutenberg.org/ebooks/805) |
-| *The Great Gatsby* | 1925 | 180 | [64317](https://www.gutenberg.org/ebooks/64317) |
+| *The Mysteries of Udolpho* | Ann Radcliffe | 1794 | [3268](https://www.gutenberg.org/ebooks/3268) |
+| *The Great Gatsby* | F. Scott Fitzgerald | 1925 | [64317](https://www.gutenberg.org/ebooks/64317) |
 
-### Goth Lit — Ann Radcliffe
+Pre-warm the corpus once with `npm run warm` to download, clean, and cache both texts under `CORPUS_DIR` (`.corpus/cache`).
 
-| Title | Year | Pages | PG ID |
-|---|---|---|---|
-| *The Romance of the Forest* | 1791 | 400 | [64701](https://www.gutenberg.org/ebooks/64701) |
-| *The Mysteries of Udolpho* | 1794 | 650 | [3268](https://www.gutenberg.org/ebooks/3268) |
-
-When you select a title, the full text is fetched from Project Gutenberg, cleaned of boilerplate and formatting, and cached locally. **No passage is ever displayed to you.** The text is loaded silently into memory for unique-fragment matching only.
-
-The corpus is pre-warmed by running `npm run warm` once — this downloads and caches all books. After that, the app runs entirely without network access until the evaluation step.
-
-## Forms
-
-At startup (after boundary confirmation), the app prompts you to choose your form:
+## Form
 
 | Form | Word Count | Purpose & Conversational Equivalent |
 |---|---|---|
-| **Epigram** | 15–25 words | Single focused observation; 1 spoken breath/remark |
-| **Vignette** | 30–50 words | Short atmospheric scene; 2–4 fluid sentences |
-| **Drabble** | Exactly 100 words | Sustained prose; complete miniature story |
+| **Epigram** | 15–25 words | Single focused flash insight; 1 spoken breath/remark (sage allowed, avoid edicts) |
 
-Word counts are strictly enforced by the CLI before submission to the evaluator. Hyphenated words (e.g., "well-lit") count as one word. The form name and target word count are passed directly to the judge so concision and precision are evaluated relative to that form's specific constraints.
-
-## Unique-fragment integrity
-
-The core design principle is **uniqueness gating**. When you paste a fragment, the app searches the entire cached text and rejects it unless it matches **exactly once**. This means:
-
-- A fragment cannot be guessed from a summary or blurb
-- Typos are caught immediately (e.g., "lunchon" vs. "luncheon")
-- Ambiguous matches (e.g., "he said" appearing 47 times) are rejected with a count
-- The fragment must come after your opening boundary, enforced by index comparison
-
-This turns a simple memory claim into a verified contract: fragments confirmed, then span revealed, then pen required.
+Word counts are strictly enforced by the CLI before submission to the evaluator.
 
 ## Architecture & Tech Stack
 
 | Component | Runtime | Role | Key Files |
 |---|---|---|---|
-| **Orchestrator** | TypeScript (`tsx`) | Interactive CLI, form selection, direct Gemini API integration, score formatting, corpus fetching and state saving | `orchestrator/src/run.ts` |
-| **MCP Server** | Go | MCP service layer exposing reading tools and history | `mcp-server/main.go`, `app/main.go` |
-| **Eval Harness** | TypeScript + Python | Legacy batch runner for gold-standard validation | `eval-harness/run-eval.ts`, `eval-harness/engine/evaluator.py` |
+| **Orchestrator** | TypeScript (`tsx`) | Interactive CLI, random sentence-bounded excerpt slicer, epigram validation, Gemini evaluation, state saving, run trend summary | `orchestrator/src/run.ts` |
+| **Trends** | TypeScript | Session loading, metric aggregation, canon work counts, legacy state compatibility | `orchestrator/src/trends.ts` |
+| **MCP Server** | Go *(legacy/optional)* | Earlier MCP service layer from the initial prototype | `mcp-server/main.go`, `app/main.go` |
+| **Eval Harness** | TypeScript + Python *(legacy)* | Earlier batch evaluation runner | `eval-harness/run-eval.ts`, `eval-harness/engine/evaluator.py` |
 
 ## Quick Start
 
 ### Prerequisites
 
 - Node.js 18+ with `npm` (and `tsx`)
-- Go 1.22+ (optional, if running the Go MCP server)
-- Google API key (from Google AI Studio)
+- Google Gemini API key (from Google AI Studio)
 
 ### Installation & Run
 
-1. Clone the repository and install dependencies:
+1. Install dependencies:
 ```bash
 cd orchestrator
 npm install
 ```
-
 2. Set your Google Gemini API key:
 ```bash
     export GEMINI_API_KEY="your_api_key_here"
@@ -115,53 +79,52 @@ npm install
 ```bash
     npm run warm
 ```
-4. Start the application:
+4. Start an epigram session:
 ```bash
     npm start
 ```
+5. Typecheck:
+```bash
+    npm run typecheck
+```
+
 
 ## Configuration
 
-You can bypass CLI prompts or target specific sessions using environment variables:
-
 | Variable | Default | Description |
 |---|---|---|
-| GEMINI_API_KEY | *(required)* | Google AI Studio API key |
-| GEMINI_MODEL | gemini-3.8-flash | Gemini model used for evaluation |
-| FORM | *(prompt)* | Bypasses menu prompt (epigram, vignette, or drabble) |
-| USER_ID | default | Session identifier for state tracking (.state/<USER_ID>.json) |
-| CORPUS_DIR | .corpus | Directory for cached corpus files |
-| PG_MIRROR | https://www.gutenberg.org | Base URL for Project Gutenberg downloads |
+| `GEMINI_API_KEY` | *(required)* | Google AI Studio API key |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Primary model at the top of the fallback cascade |
+| `LLM_TIMEOUT_MS` | `25000` | Per-call timeout in milliseconds |
+| `USER_ID` | `default` | Session identifier for state tracking (`.state/<USER_ID>.json`) |
+| `CORPUS_DIR` | `.corpus` | Directory for cached raw and cleaned Gutenberg files |
+| `PG_MIRROR` | `https://www.gutenberg.org` | Base URL for Project Gutenberg downloads |
 
 ### Example CLI Shortcuts
 
-    FORM=epigram npm start
-    FORM=vignette USER_ID=alex npm start
-    npm run warm  # pre-warm corpus before first session
-
+```bash
+npm run warm                  # pre-warm Udolpho and Gatsby
+USER_ID=alex npm start        # save rounds to .state/alex.json
+npm run typecheck             # verify TypeScript types
+```
 ## Scoring & State
 
-Gemini evaluates each entry on five core metrics (0–10 scale):
+Gemini evaluates each epigram on five metrics (0–10 scale):
 
 | Metric | Description |
 |---|---|
-| style_alignment | How closely your prose matches the source author's voice and cadence |
-| motif_reuse | Whether you drew upon symbols, images, or atmospheric cues from the passage |
-| precision | Exactness of word choice and phrasing |
-| concision | Tightness of writing with zero wasted filler relative to form length |
-| originality | How fresh your transformation is (heavily penalizes verbatim copying) |
+| `style_alignment` | Voice and cadence echo of the source author |
+| `motif_reuse` | Subtle reinterpretation of symbols, images, or tensions from the excerpt |
+| `precision` | Exactness of word choice and phrasing |
+| `concision` | Zero wasted filler; sage insight allowed, edict-like commands penalized |
+| `originality` | Fresh transformation (penalizes verbatim copying from the excerpt) |
 
-**Total Score calculation:**
-Total Score = Style + Motif + Precision + Concision + Originality = Score out of 50
+**Total Score:** `style_alignment + motif_reuse + precision + concision + originality` (out of 50).
 
-All progress is saved to .state/<USER_ID>.json with full metric breakdowns, timestamps, source mode, boundary fragments, and the sliced passage so you can track clarity and style trends over time.
+Sessions are saved to `.state/<USER_ID>.json` with `form: "epigram"`, `sourceMode: "verbatim-canon-random"`, `gutenbergId`, boundary sentences, excerpt, submission, word count, and evaluation scores. Legacy `.state/*.json` records from earlier multi-form runs remain readable by `trends.ts` (or filterable via `strictEpigramOnly: true`).
 
 ---
 
 ## What Makes This Special
 
-Standard AI chat interfaces are built to be fluid, accommodating, and endlessly polite — they want to please you, keep the conversation moving, and forgive your mistakes. lit-flow-flash strips away that conversational cushion and replaces it with programmatic friction.
-
-Instead of acting as a passive chat prompt, it operates as an automated loop: enforcing boundary verification, revealing only the section you anchored to, scoring your output against objective metrics, and persisting your progression locally over time. The unique-fragment requirement ensures you cannot game the system by pasting summary text or hallucinated context. You must have read the book.
-
-If your goal is to master literary works so deeply that their cadence alters your natural speech and expression, this app functions as a cognitive gym. Just like lifting weights creates micro-tears that force muscle growth, the combination of strict word boundaries, uniqueness gating, and harsh scoring forces your brain to distill expansive, dreamlike reading into sharp, precise, and resonant prose.
+Instead of an open-ended chat box or a manual boundary-hunting ritual, **lit-flow-flash** pairs low-friction excerpting (`r` to reroll, sentence-bounded <= 100 words) with a single high-leverage constraint (15–25 word epigrams) and strict post-round scoring. It acts as a cognitive gym for compression, cadence, and conversational precision.
