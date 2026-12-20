@@ -11,7 +11,7 @@ const MODEL_CASCADE = [
   process.env.GEMINI_MODEL || "gemini-3.8-flash",
   "gemini-2.5-flash",
   "gemini-3.5-flash-lite",
-  "gemini-flash-lite-latest", // catches any future 2.5-lite deprecation
+  "gemini-flash-lite-latest",
 ];
 
 const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS || 25_000);
@@ -24,64 +24,29 @@ const USER_ID = process.env.USER_ID || "default";
 const CORPUS_DIR = process.env.CORPUS_DIR || path.join(process.cwd(), ".corpus");
 const PG_MIRROR = process.env.PG_MIRROR || "https://www.gutenberg.org";
 
-type CanonId = "goth" | "glam";
-
 interface CanonWork {
+  id: "udolpho" | "gatsby";
   title: string;
   author: string;
   year: number;
   gutenbergId: number;
 }
 
-/** Closed canon: ONLY these six works may ever be sampled. All PD in the US. */
-const CANON: Record<CanonId, { label: string; works: CanonWork[] }> = {
-  goth: {
-    label: "Goth Lit — Ann Radcliffe",
-    works: [
-      { title: "A Sicilian Romance",        author: "Ann Radcliffe",       year: 1790, gutenbergId: 7371 },
-      { title: "The Romance of the Forest", author: "Ann Radcliffe",       year: 1791, gutenbergId: 64701 },
-      { title: "The Mysteries of Udolpho",  author: "Ann Radcliffe",       year: 1794, gutenbergId: 3268 },
-    ],
-  },
-  glam: {
-    label: "Glam Lit — F. Scott Fitzgerald",
-    works: [
-      { title: "This Side of Paradise", author: "F. Scott Fitzgerald", year: 1920, gutenbergId: 805 },
-      { title: "The Beautiful and Damned",  author: "F. Scott Fitzgerald", year: 1922, gutenbergId: 9830 },
-      { title: "The Great Gatsby",          author: "F. Scott Fitzgerald", year: 1925, gutenbergId: 64317 },
-    ],
-  },
+/** Closed canon: ONLY Udolpho and Gatsby. Both PD in the US. */
+const CANON: CanonWork[] = [
+  { id: "udolpho", title: "The Mysteries of Udolpho", author: "Ann Radcliffe",       year: 1794, gutenbergId: 3268 },
+  { id: "gatsby",  title: "The Great Gatsby",         author: "F. Scott Fitzgerald", year: 1925, gutenbergId: 64317 },
+];
+
+const EPIGRAM_FORM = {
+  type: "epigram" as const,
+  name: "Epigram",
+  minWords: 15,
+  maxWords: 25,
+  description: "15–25 words (single focused flash insight; sage allowed, avoid edicts)",
 };
 
-type FormType = "epigram" | "vignette" | "drabble";
-
-interface FormConfig {
-  name: string;
-  minWords: number;
-  maxWords: number;
-  description: string;
-}
-
-const FORMS: Record<FormType, FormConfig> = {
-  epigram: {
-    name: "Epigram",
-    minWords: 15,
-    maxWords: 25,
-    description: "15–25 words (single focused observation)",
-  },
-  vignette: {
-    name: "Vignette",
-    minWords: 30,
-    maxWords: 50,
-    description: "30–50 words (short atmospheric scene)",
-  },
-  drabble: {
-    name: "Drabble",
-    minWords: 100,
-    maxWords: 100,
-    description: "Exactly 100 words (complete miniature story)",
-  },
-};
+const MAX_EXCERPT_WORDS = 100;
 
 interface EvaluationScore {
   style_alignment: number;
@@ -96,7 +61,7 @@ interface EvaluationScore {
 interface SavedSession {
   timestamp: string;
   userId: string;
-  form: FormType;
+  form: "epigram";
   authorOrWork: string;
   passage: string;
   openingSentence: string;
@@ -104,8 +69,8 @@ interface SavedSession {
   userSubmission: string;
   wordCount: number;
   evaluation: EvaluationScore;
-  sourceMode: "verbatim-canon";
-  gutenbergId?: number;
+  sourceMode: "verbatim-canon-random";
+  gutenbergId: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +193,7 @@ function slug(s: string): string {
 async function fetchWithTimeout(url: string, ms = 30_000): Promise<string> {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(ms),
-    headers: { "User-Agent": "lit-flow-flash/0.1 (educational exercise)" },
+    headers: { "User-Agent": "lit-flow-flash/0.2 (educational exercise)" },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.text();
@@ -303,134 +268,93 @@ async function loadCorpus(work: CanonWork): Promise<string> {
   return cleaned;
 }
 
-function sliceSpan(prose: string, openFragment: string, closeFragment: string): string {
-  const normalized = normalizeForMatch(prose);
-  const open = normalizeForMatch(openFragment);
-  const close = normalizeForMatch(closeFragment);
+// ---------------------------------------------------------------------------
+// RANDOM SENTENCE-BOUNDED EXCERPT (<= 100 WORDS, NO BROKEN SENTENCES)
+// ---------------------------------------------------------------------------
 
-  const openIdx = normalized.indexOf(open);
-  const closeIdx = normalized.indexOf(close);
+interface ExtractedPassage {
+  passage: string;
+  openingSentence: string;
+  closingSentence: string;
+  wordCount: number;
+}
 
-  if (openIdx === -1 || closeIdx === -1 || openIdx >= closeIdx) {
-    return "";
+function splitSentences(prose: string): string[] {
+  const normalized = prose.replace(/\s+/g, " ").trim();
+  const abbrevs = /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Rev|Gen|Col|Capt|Lt|Sgt|Vol|Ch|Fig|No)\./gi;
+  const protectedText = normalized.replace(abbrevs, (m) => m.replace(/\./g, "<DOT>"));
+  const rawSentences = protectedText.match(/[^.!?]+(?:[.!?]+["')\]]*)?/g) || [];
+
+  return rawSentences
+    .map((s) => s.replace(/<DOT>/g, ".").trim())
+    .filter((s) => countWords(s) >= 3);
+}
+
+function extractRandomPassage(prose: string, maxWords = MAX_EXCERPT_WORDS): ExtractedPassage {
+  const sentences = splitSentences(prose);
+  if (sentences.length === 0) {
+    throw new Error("Could not split corpus into sentences.");
   }
 
-  const rawOpenFragment = openFragment.trim().replace(/\s+/g, "\\s+");
-  const rawCloseFragment = closeFragment.trim().replace(/\s+/g, "\\s+");
+  // Skip front/back ~5% to avoid title/TOC/colophon noise when possible
+  const minIdx = sentences.length > 40 ? Math.floor(sentences.length * 0.05) : 0;
+  const maxIdx = sentences.length > 40 ? Math.floor(sentences.length * 0.95) : sentences.length - 1;
 
-  const openMatch = prose.match(new RegExp(rawOpenFragment, "i"));
-  const closeMatch = prose.match(new RegExp(rawCloseFragment, "i"));
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const startIdx = minIdx + Math.floor(Math.random() * Math.max(1, maxIdx - minIdx + 1));
+    const chosen: string[] = [];
+    let words = 0;
 
-  if (!openMatch || !closeMatch || openMatch.index === undefined || closeMatch.index === undefined) {
-    return "";
-  }
-
-  const start = openMatch.index;
-  const end = closeMatch.index + closeMatch[0].length;
-
-  return prose.slice(start, end).replace(/\s+/g, " ").trim();
-}
-
-// ---------------------------------------------------------------------------
-// UNIQUE PATTERN MATCHING
-// ---------------------------------------------------------------------------
-
-function normalizeForMatch(s: string): string {
-  return s.replace(/\s+/g, " ").trim().toLowerCase();
-}
-
-function uniqueMatch(text: string, fragment: string): { index: number; count: number } {
-  const normalized = normalizeForMatch(text);
-  const frag = normalizeForMatch(fragment);
-  if (!frag) return { index: -2, count: 0 };
-  const escaped = frag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const matches = [...normalized.matchAll(new RegExp(escaped, "g"))];
-  return { index: matches.length === 1 ? matches[0].index! : -1, count: matches.length };
-}
-
-async function promptUniqueFragment(
-  rl: readline.Interface,
-  passage: string,
-  label: string,
-  afterIndex?: number
-): Promise<string> {
-  while (true) {
-    const fragment = await promptLine(
-      rl,
-      `\nPaste ${label} (a few words that appear once, or type "exit"): `
-    );
-
-    if (!fragment) {
-      console.log("Empty input. Try again.");
-      continue;
+    for (let i = startIdx; i < sentences.length; i++) {
+      const s = sentences[i];
+      const sWords = countWords(s);
+      if (chosen.length === 0 && sWords > maxWords) {
+        break; // Single sentence exceeds budget; reroll start index
+      }
+      if (words + sWords > maxWords) break;
+      chosen.push(s);
+      words += sWords;
     }
 
-    const result = uniqueMatch(passage, fragment);
-
-    if (result.index === -2) {
-      console.log("Empty input. Try again.");
-      continue;
-    }
-
-    if (result.count === 0) {
-      console.log(`"${fragment}" not found in the passage. Try a different fragment.`);
-    } else if (result.count > 1) {
-      console.log(`"${fragment}" matched ${result.count} times — not unique. Add more words.`);
-    } else if (afterIndex !== undefined && result.index <= afterIndex) {
-      console.log("That appears before your opening sentence. Pick a later fragment.");
-    } else {
-      return fragment;
+    if (chosen.length > 0 && words >= 12) {
+      return {
+        passage: chosen.join(" "),
+        openingSentence: chosen[0],
+        closingSentence: chosen[chosen.length - 1],
+        wordCount: words,
+      };
     }
   }
+
+  // Fallback: shortest sentence-bounded window from a valid start
+  const startIdx = Math.floor(Math.random() * sentences.length);
+  const first = sentences[startIdx];
+  return {
+    passage: first,
+    openingSentence: first,
+    closingSentence: first,
+    wordCount: countWords(first),
+  };
 }
 
 // ---------------------------------------------------------------------------
-// TITLE & FORM SELECTION
+// BOOK SELECTION (ONLY GATSBY & UDOLPHO)
 // ---------------------------------------------------------------------------
 
-async function promptTitleSelection(rl: readline.Interface): Promise<CanonWork> {
-  const allWorks = [...CANON.goth.works, ...CANON.glam.works];
-
-  console.log("\nAll six works:");
-  allWorks.forEach((w, i) => {
+async function promptBookSelection(rl: readline.Interface): Promise<CanonWork> {
+  console.log("\nChoose a book:");
+  CANON.forEach((w, i) => {
     console.log(`  ${i + 1}) "${w.title}" (${w.year}) — ${w.author}`);
   });
 
   while (true) {
-    const answer = await promptLine(rl, '\nSelect exact title (or type "exit"): ');
+    const answer = await promptLine(rl, '\nSelect [1-2] or title (or type "exit"): ');
+    const normalized = answer.toLowerCase();
 
-    const byNumber = Number(answer);
-    if (Number.isInteger(byNumber) && byNumber >= 1 && byNumber <= allWorks.length) {
-      return allWorks[byNumber - 1];
-    }
+    if (answer === "1" || normalized.includes("udolpho")) return CANON[0];
+    if (answer === "2" || normalized.includes("gatsby")) return CANON[1];
 
-    const found = allWorks.find(
-      (w) => w.title.toLowerCase() === answer.toLowerCase()
-    );
-    if (found) return found;
-
-    console.log('Title not found. Type the exact title/number shown above, or "exit".');
-  }
-}
-
-async function promptFormChoice(rl: readline.Interface): Promise<FormType> {
-  const envForm = process.env.FORM?.toLowerCase() as FormType;
-  if (envForm && FORMS[envForm]) {
-    console.log(`Using form from environment: ${FORMS[envForm].name}`);
-    return envForm;
-  }
-
-  console.log("\nChoose your writing form:");
-  console.log("  1) Epigram  - 15–25 words (single focused observation)");
-  console.log("  2) Vignette - 30–50 words (short atmospheric scene)");
-  console.log("  3) Drabble  - Exactly 100 words (complete miniature story)");
-
-  while (true) {
-    const answer = await promptLine(rl, '\nSelect [1-3] (default: 2, or type "exit"): ');
-    if (answer === "1" || answer.toLowerCase() === "epigram") return "epigram";
-    if (answer === "" || answer === "2" || answer.toLowerCase() === "vignette") return "vignette";
-    if (answer === "3" || answer.toLowerCase() === "drabble") return "drabble";
-    console.log('Invalid choice. Select 1, 2, or 3, or type "exit".');
+    console.log('Pick 1 (Udolpho), 2 (Gatsby), or type "exit".');
   }
 }
 
@@ -526,10 +450,7 @@ async function printClosingTrendComment(
   const weakest = modTrends?.weakest ?? modTrends?.weakestMetric ?? localStats.weakest;
 
   const progressionText = localStats.scoreProgression.map((s) => `${s}/50`).join(" -> ");
-  const runScope =
-    count === 1
-      ? `1 round: ${progressionText}`
-      : `${count} rounds: ${progressionText}`;
+  const runScope = count === 1 ? `1 round: ${progressionText}` : `${count} rounds: ${progressionText}`;
 
   const fallback =
     `In this run (${runScope}), your session average is ${avg}/50. ` +
@@ -580,11 +501,10 @@ Write 2–3 direct sentences remarking strictly on how the user's writing progre
 // ---------------------------------------------------------------------------
 
 async function warmCorpus(): Promise<void> {
-  const all = [...CANON.goth.works, ...CANON.glam.works];
-  console.log(`Warming ${all.length} works into ${CORPUS_DIR}/cache …\n`);
+  console.log(`Warming ${CANON.length} works into ${CORPUS_DIR}/cache …\n`);
 
   let ok = 0;
-  for (const work of all) {
+  for (const work of CANON) {
     try {
       const prose = await loadCorpus(work);
       console.log(`  ✓ ${work.title} (${countWords(prose).toLocaleString()} words)`);
@@ -594,8 +514,8 @@ async function warmCorpus(): Promise<void> {
     }
   }
 
-  console.log(`\nDone: ${ok}/${all.length} cached.`);
-  if (ok < all.length) process.exitCode = 1;
+  console.log(`\nDone: ${ok}/${CANON.length} cached.`);
+  if (ok < CANON.length) process.exitCode = 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -612,94 +532,66 @@ async function runSingleSession(
   console.log('      (Type "exit" at any prompt to quit)');
   console.log("==========================================");
 
-  // Step 2: Select exact title
-  const work = await promptTitleSelection(rl);
-
-  // Step 1: Load corpus (no text displayed)
-  console.log(`\nLoading "${work.title}" (${work.year})...`);
+  const work = await promptBookSelection(rl);
   const prose = await loadCorpus(work);
-  console.log(`✓ Corpus loaded (${countWords(prose).toLocaleString()} words). No text will be displayed.`);
 
-  // Steps 3 & 4: Boundary fragments — unique pattern match against full book
-  const openFragment = await promptUniqueFragment(rl, prose, "opening sentence of the section you read");
-  const openResult = uniqueMatch(prose, openFragment);
-  const closeFragment = await promptUniqueFragment(
-    rl,
-    prose,
-    "closing sentence of the section you read",
-    openResult.index
-  );
+  let extracted = extractRandomPassage(prose, MAX_EXCERPT_WORDS);
 
-  // Step 5: Echo back both boundary fragments to confirm
-  console.log("\n--- BOUNDARY CONFIRMATION ---");
-  console.log(`Opening: "${openFragment}"`);
-  console.log(`Closing: "${closeFragment}"`);
-  console.log("-----------------------------");
-  const confirmed = (await promptLine(rl, 'Confirm these boundaries? [Y/n] (or "exit"): ')).toLowerCase();
-  if (confirmed === "n" || confirmed === "no") {
-    console.log("Cancelled round.");
-    return null;
+  while (true) {
+    console.log(`\n--- EXCERPT (${extracted.wordCount} / ${MAX_EXCERPT_WORDS} words max) ---`);
+    console.log(extracted.passage);
+    console.log("--------------------------------------------------");
+
+    const choice = (
+      await promptLine(rl, 'Press [Enter] to write your epigram, "r" to reroll, or "exit": ')
+    ).toLowerCase();
+
+    if (choice === "r" || choice === "reroll") {
+      extracted = extractRandomPassage(prose, MAX_EXCERPT_WORDS);
+      continue;
+    }
+    break;
   }
 
-  // Step 5b: Echo the sliced span between the boundaries
-  const passage = sliceSpan(prose, openFragment, closeFragment);
-  if (!passage || countWords(passage) < 10) {
-    console.error("Could not extract a valid span from your boundaries. Widen your selection and try again.");
-    return null;
-  }
+  console.log(`\nForm: ${EPIGRAM_FORM.name} — ${EPIGRAM_FORM.description}`);
 
-  console.log(`\n--- YOUR SECTION (${countWords(passage)} words) ---`);
-  console.log(passage);
-  console.log("--------------------------------------\n");
-
-  // Step 6: Select form
-  const formType = await promptFormChoice(rl);
-  const formConfig = FORMS[formType];
-  console.log(`\nForm selected: ${formConfig.name} (${formConfig.description})`);
-
-  // Step 7: Write your piece (book may stay open)
   let submission = "";
   let wordCount = 0;
 
   while (true) {
-    submission = await promptLine(rl, `\nDraft your ${formConfig.name} (or type "exit"):\n> `);
+    submission = await promptLine(
+      rl,
+      `\nDraft your epigram (${EPIGRAM_FORM.minWords}–${EPIGRAM_FORM.maxWords} words, or type "exit"):\n> `
+    );
     wordCount = countWords(submission);
 
-    if (formConfig.minWords === formConfig.maxWords) {
-      if (wordCount === formConfig.minWords) break;
-      console.log(`Word count error: Must be exactly ${formConfig.minWords} words (you wrote ${wordCount}). Try again.`);
-    } else {
-      if (wordCount >= formConfig.minWords && wordCount <= formConfig.maxWords) break;
-      console.log(`Word count error: Must be between ${formConfig.minWords} and ${formConfig.maxWords} words (you wrote ${wordCount}). Try again.`);
-    }
+    if (wordCount >= EPIGRAM_FORM.minWords && wordCount <= EPIGRAM_FORM.maxWords) break;
+    console.log(
+      `Word count error: Must be ${EPIGRAM_FORM.minWords}–${EPIGRAM_FORM.maxWords} words (you wrote ${wordCount}). Try again.`
+    );
   }
 
-  // Step 8: Evaluate
-  console.log("\nEvaluating submission...");
+  console.log("\nEvaluating epigram...");
 
   const judgePrompt = `
-You are an uncompromising literary critic evaluating a student's flash-writing exercise.
+You are an uncompromising literary critic evaluating a flash-writing epigram exercise.
 
-SOURCE PASSAGE (VERBATIM PUBLIC-DOMAIN TEXT — the exact section the student read on paper):
+SOURCE EXCERPT (VERBATIM PUBLIC-DOMAIN TEXT, <= 100 words, sentence-bounded):
 """
-${passage}
+${extracted.passage}
 """
 
-BOUNDARY SENTENCES IDENTIFIED BY STUDENT:
-Opening: "${openFragment}"
-Closing: "${closeFragment}"
-
-STUDENT SUBMISSION (${formConfig.name}, target: ${formConfig.description}):
+STUDENT EPIGRAM (${EPIGRAM_FORM.minWords}–${EPIGRAM_FORM.maxWords} words):
 """
 ${submission}
 """
 
-Evaluate the submission across these 5 criteria on a 0-10 scale:
-1. style_alignment: Voice and cadence echo of the source author (real PD text)
-2. motif_reuse: Subtle reinterpretation of symbols or motifs from the source passage
+Evaluate across these 5 criteria on a 0-10 scale:
+1. style_alignment: Voice and cadence echo of the source author
+2. motif_reuse: Subtle reinterpretation of symbols, images, or tensions from the excerpt
 3. precision: Exactness of word choice and phrasing
-4. concision: Zero wasted filler word count
-5. originality: Fresh transformation (penalize verbatim copying from the source)
+4. concision: Zero wasted filler; sage insight is welcome, but penalize edict-like commands ("never", "always", "must")
+5. originality: Fresh transformation (penalize verbatim copying from the excerpt)
 
 Return ONLY a JSON object matching this exact schema:
 {
@@ -736,20 +628,19 @@ Return ONLY a JSON object matching this exact schema:
   const sessionRecord: SavedSession = {
     timestamp: new Date().toISOString(),
     userId: USER_ID,
-    form: formType,
+    form: "epigram",
     authorOrWork: `"${work.title}" (${work.year}) — ${work.author} · VERBATIM`,
-    passage,
-    openingSentence: openFragment,
-    closingSentence: closeFragment,
+    passage: extracted.passage,
+    openingSentence: extracted.openingSentence,
+    closingSentence: extracted.closingSentence,
     userSubmission: submission,
     wordCount,
     evaluation,
-    sourceMode: "verbatim-canon",
+    sourceMode: "verbatim-canon-random",
     gutenbergId: work.gutenbergId,
   };
 
   await saveState(sessionRecord);
-
   return sessionRecord;
 }
 
