@@ -1,6 +1,6 @@
 # lit-flow-flash
 
-Instead of letting generative content ad infinitum fragment your attention, you pick a book from a closed public-domain pair, draw a sentence-bounded excerpt of up to 100 words, and flash-write an **Epigram** (15–25 words) that echoes its style, borrows its motifs, and reinterprets them in a new context. **lit-flow-flash** acts as a fact-based coach that scores your epigram against the excerpt, tracking clarity and style trends across your run and in local state.
+**lit-flow-flash** pairs deliberate reading with flash compression: pick The Mysteries of Udolpho or The Great Gatsby, draw a randomized, sentence-bounded excerpt of up to 100 words (rerollable), and flash-write an **Epigram** (15–25 words) that echoes the passage's voice, carries its motifs forward, and reinterprets them in a new context. A fact-based coach scores your epigram against that excerpt and tracks clarity and style trends across your run and in local state.
 
 ## Why it works
 
