@@ -1,145 +1,126 @@
 # Lit-Flow-Flash — Example Session
 
-**Date:** November 12, 2026
-**Work:** This Side of Paradise (1920) — F. Scott Fitzgerald
-**Form:** Epigram (15–25 words)
-**Result:** Attempt 1: 12 / 100 → Attempt 2: 41 / 100
+# lit-flow-flash — Sample Run (R2–R3)
 
-## The Workflow
+```text
+==========================================
+      L I T - F L O W - F L A S H  (R2)
+      (Type "exit" at any prompt to quit)
+==========================================
 
-Lit-Flow-Flash enforces a closed-book writing exercise against verbatim public-domain text. The app never displays source prose until you have proven you know where your section begins and ends. You read on paper; the machine only verifies.
+Choose a book:
+  1) "The Mysteries of Udolpho" (1794) — Ann Radcliffe
+  2) "The Great Gatsby" (1925) — F. Scott Fitzgerald
 
-### Step 1: Title selection
+Select [1-2] or title (or type "exit"): 1
 
-All six works:
-  1) "A Sicilian Romance" (1790) — Ann Radcliffe
-  2) "The Romance of the Forest" (1791) — Ann Radcliffe
-  3) "The Mysteries of Udolpho" (1794) — Ann Radcliffe
-  4) "This Side of Paradise" (1920) — F. Scott Fitzgerald
-  5) "The Beautiful and Damned" (1922) — F. Scott Fitzgerald
-  6) "The Great Gatsby" (1925) — F. Scott Fitzgerald
+--- EXCERPT (92 / 100 words max) ---
+My young mistress there was crying, fit to break her heart—” Emily looked with much displeasure at Theresa, but, before she could speak, Valancourt, unable to repress the emotion, which Theresa’s imprudent discovery occasioned, exclaimed, “O my Emily! am I then still dear to you! Did you, indeed, honour me with a thought—a tear? you weep—you weep now! ” “Theresa, sir,” said Emily, with a reserved air, and trying to conquer her tears, “has reason to remember you with gratitude, and she was concerned, because she had not lately heard of you.
+--------------------------------------------------
+Press [Enter] to write your epigram, "r" to reroll, or "exit": r
 
-Select exact title: 4
+--- EXCERPT (94 / 100 words max) ---
+Quesnel, Montoni, and other gentlemen should join them at table, and Emily endeavoured to resign herself to the tranquillity of the hour. Presently, a barge stopped at the steps that led into the gardens, and, soon after, she distinguished the voices of Montoni and Quesnel, and then that of Morano, who, in the next moment, appeared. His compliments she received in silence, and her cold air seemed at first to discompose him; but he soon recovered his usual gaiety of manner, though the officious kindness of M. and Madame Quesnel Emily perceived disgusted him.
+--------------------------------------------------
+Press [Enter] to write your epigram, "r" to reroll, or "exit": r
 
-Loading "This Side of Paradise" (1920)...
-✓ Corpus loaded (80,829 words). No text will be displayed.
+--- EXCERPT (87 / 100 words max) ---
+I did all for the best; I thought he was a man of consequence, of great property, or I am sure I would never have married him,—ungrateful, artful man! ” She paused to take breath. “Dear Madam, be composed,” said Emily: “the Signor may not be so rich as you had reason to expect, but surely he cannot be very poor, since this castle and the mansion at Venice are his. May I ask what are the circumstances, that particularly affect you? ” “What are the circumstances!
+--------------------------------------------------
+Press [Enter] to write your epigram, "r" to reroll, or "exit":
 
-Paste opening sentence of the section you read (a few words that appear exactly once): Their first luncheon was one
+Form: Epigram — 15–25 words (single focused flash insight; sage allowed, avoid edicts)
 
-Paste closing sentence of the section you read (a few words that appear exactly once): never again was it quite so mutually spontaneous.
+Draft your epigram (15–25 words, or type "exit"):
+> A man does not have to be very rich but needs to have a grateful demeanour with some property at least .
 
---- BOUNDARY CONFIRMATION ---
-Opening: "Their first luncheon was one"
-Closing: "never again was it quite so mutually spontaneous."
------------------------------
-Confirm these boundaries? [Y/n]: Y
-
---- YOUR SECTION (127 words) ---
-Their first luncheon was one of the memorable events of Amory's early life. He was quite radiant and gave off a peculiar brightness and charm. Monsignor called out the best that he had thought by question and suggestion, and Amory talked with an ingenious brilliance of a thousand impulses and desires and repulsions and faiths and fears. He and Monsignor held the floor, and the older man, with his less receptive, less accepting, yet certainly not colder mentality, seemed content to listen and bask in the mellow sunshine that played between these two. Monsignor gave the effect of sunlight to many people; Amory gave it in his youth and, to some extent, when he was very much older, but never again was it quite so mutually spontaneous.
---------------------------------------
-
-Choose your writing form:
-  1) Epigram  - 15–25 words (single focused observation)
-  2) Vignette - 30–50 words (short atmospheric scene)
-  3) Drabble  - Exactly 100 words (complete miniature story)
-
-Select [1-3] (default: 2): 1
-
-Form selected: Epigram (15–25 words (single focused observation))
-
-### Step 2: First draft — the platitude
-
-Draft your Epigram:
-> Meeting with an older man who is a mentor of great knowledge can be quite eventful.
-
-Evaluating submission...
-
-[503 Busy] gemini-3.8-flash unavailable. Retrying in 1s...
-[System] Using model: gemini-3.8-flash (Attempt 2)
+Evaluating epigram...
+[LLM] Calling gemini-3.8-flash (attempt 1/2, timeout 25s)...
+[LLM] gemini-3.8-flash failed after 25.0s (status=unknown): Timeout after 25.0s (gemini-3.8-flash)
+[LLM] Calling gemini-2.5-flash (attempt 1/2, timeout 25s)...
+[LLM] gemini-2.5-flash failed after 0.2s (status=404): {"error":{"code":404,"message":"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API ([https://aistudio.google.com/docs/get-started](https://aistudio.google.com/docs/get-started)).","status":"NOT_FOUND"}}
+[LLM] Calling gemini-3.5-flash-lite (attempt 1/2, timeout 25s)...
+[LLM] gemini-3.5-flash-lite responded in 1.3s.
 
 ==========================================
- SCORE: 12 / 50
+ SCORE: 22 / 50
+==========================================
+Style Alignment: 4/10
+Motif Reuse:     5/10
+Precision:       4/10
+Concision:       5/10
+Originality:     4/10
+
+FEEDBACK:
+The student epigram loses the dramatic, breathless cadence of Radcliffe's Gothic prose, reading more like a mundane legal or social rule. Phrasing is somewhat clunky ("grateful demeanour"), though it avoids direct verbatim copying. To improve, capture the bitter disillusionment of miscalculated wealth rather than listing conditions for marriage.
+==========================================
+
+Session saved to .state/default.json
+
+Press [Enter] for another round, or type "exit":
+
+==========================================
+      L I T - F L O W - F L A S H  (R3)
+      (Type "exit" at any prompt to quit)
+==========================================
+
+Choose a book:
+  1) "The Mysteries of Udolpho" (1794) — Ann Radcliffe
+  2) "The Great Gatsby" (1925) — F. Scott Fitzgerald
+
+Select [1-2] or title (or type "exit"): 2
+
+--- EXCERPT (84 / 100 words max) ---
+Thirty—the promise of a decade of loneliness, a thinning list of single men to know, a thinning briefcase of enthusiasm, thinning hair. But there was Jordan beside me, who, unlike Daisy, was too wise ever to carry well-forgotten dreams from age to age. As we passed over the dark bridge her wan face fell lazily against my coat’s shoulder and the formidable stroke of thirty died away with the reassuring pressure of her hand. So we drove on toward death through the cooling twilight.
+--------------------------------------------------
+Press [Enter] to write your epigram, "r" to reroll, or "exit": Age thirty can bring one to a point where one either becomes lonely or becomes re-assuring for a woman that has found the right wise man.
+
+Form: Epigram — 15–25 words (single focused flash insight; sage allowed, avoid edicts)
+
+Draft your epigram (15–25 words, or type "exit"):
+> ge thirty can bring one to a point where one either becomes lonely or becomes re-assuring for a woman that has found the right wise man.
+Word count error: Must be 15–25 words (you wrote 26). Try again.
+
+Draft your epigram (15–25 words, or type "exit"):
+> Age thirty can bring one to a point where one either becomes lonely or becomes re-assuring for a woman that has found the right man.
+
+Evaluating epigram...
+[LLM] Calling gemini-3.8-flash (attempt 1/2, timeout 25s)...
+[LLM] gemini-3.8-flash failed after 25.0s (status=unknown): Timeout after 25.0s (gemini-3.8-flash)
+[LLM] Calling gemini-2.5-flash (attempt 1/2, timeout 25s)...
+[LLM] gemini-2.5-flash failed after 0.3s (status=404): {"error":{"code":404,"message":"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API ([https://aistudio.google.com/docs/get-started](https://aistudio.google.com/docs/get-started)).","status":"NOT_FOUND"}}
+[LLM] Calling gemini-3.5-flash-lite (attempt 1/2, timeout 25s)...
+[LLM] gemini-3.5-flash-lite failed after 0.7s (status=503): {"error":{"code":503,"message":"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.","status":"UNAVAILABLE"}}
+[503 Busy] Retrying gemini-3.5-flash-lite in 1s...
+[LLM] Calling gemini-3.5-flash-lite (attempt 2/2, timeout 25s)...
+[LLM] gemini-3.5-flash-lite responded in 1.2s.
+
+==========================================
+ SCORE: 14 / 50
 ==========================================
 Style Alignment: 2/10
-Motif Reuse:     2/10
-Precision:       2/10
-Concision:       3/10
+Motif Reuse:     4/10
+Precision:       3/10
+Concision:       2/10
 Originality:     3/10
 
 FEEDBACK:
-While you met the minimum 15-word threshold, the submission read as a dry, pedestrian
-platitude rather than an incisive Fitzgeraldian epigram.
-- Style: Fitzgerald's lyric, bittersweet romanticism is entirely flattened into bureaucratic prose.
-- Motifs: The central motif of mutual radiance—the rare, unrepeatable sunshine between
-  youth and age—is neglected in favor of a vague label ('eventful').
-- Fix: Discard clunky padding like 'who is a mentor of great knowledge.' Ground the
-  observation in Fitzgerald's imagery of brief, unrecoverable warmth and reciprocal light.
+The student epigram lacks the modernist, elegiac cadence of Fitzgerald, reading instead like a flat sociological textbook statement. It misses the existential dread of aging and mortality ('driving toward death'), replacing it with a reductive dichotomy about finding the right man. Phrasing is clunky ('a point where one either... or becomes') and wastes words on unnecessary filler.
 ==========================================
 
 Session saved to .state/default.json
 
-### Step 3: Revision — applying the feedback
+Press [Enter] for another round, or type "exit": exit
 
-Rewritten using the judge's own fix ("Ground the observation in Fitzgerald's imagery of
-brief, unrecoverable warmth and reciprocal light"):
-
-Draft your Epigram:
-> Two men made sunlight at lunch — Amory young, Monsignor old; neither lit the other alone, and the glow never came so free again.
-
-Evaluating submission...
+Exiting cleanly...
+[LLM] Calling gemini-3.8-flash (attempt 1/1, timeout 25s)...
+[LLM] gemini-2.5-flash (attempt 1/1, timeout 25s)...
+[LLM] gemini-2.5-flash failed after 0.3s (status=404): {"error":{"code":404,"message":"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API ([https://aistudio.google.com/docs/get-started](https://aistudio.google.com/docs/get-started)).","status":"NOT_FOUND"}}
+[LLM] Calling gemini-3.5-flash-lite (attempt 1/1, timeout 25s)...
+[LLM] gemini-3.5-flash-lite responded in 2.3s.
 
 ==========================================
- SCORE: 41 / 50
+ CLOSING TREND COMMENT (THIS RUN: 3 ROUNDS)
 ==========================================
-Style Alignment: 8/10
-Motif Reuse:     8.5/10
-Precision:       7.5/10
-Concision:       9/10
-Originality:     8/10
-
-FEEDBACK:
-Strengths: Excellent compression into exactly 23 words, deftly capturing Fitzgerald's
-bittersweet tone and the mutual nature of their illumination. Translating 'mutually
-spontaneous' into 'never came so free again' is evocative and emotionally resonant.
-
-Fixes: 'Two men made sunlight at lunch' leans slightly too blunt and literal for
-Fitzgerald's lush, romantic cadence; consider elevating the phrasing (e.g., 'Sunlight
-gathered between them at table') to match the elegance of the second clause.
-==========================================
-
-Session saved to .state/default.json
-
-## Why this transcript matters
-
-The score tripled (12 → 41) without changing the passage, the form, or the prompt — only
-the prose changed. That proves the instrument measures writing quality, not luck.
-
-The judge did not hallucinate a critique on either pass:
-- Pass 1 correctly identified the exact motif the passage is built on (the mellow sunshine
-  that played between these two) and named the dead word that replaced it ('eventful').
-- Pass 2 acknowledged the improvement, quoted the strongest clause back approvingly, and
-  still found a specific weakness: the opening clause leaned too blunt for Fitzgerald's
-  cadence. A judge that keeps finding real flaws after a big jump is a trustworthy judge.
-
-The revision the second round of feedback implies:
-
-> Sunlight gathered between them at table — Amory young, Monsignor old; neither lit the
-> other alone, and the glow never came so free again.
-
-("Sunlight gathered" elevates the cadence while keeping the radiance motif and the
-irreversibility.)
-
-## Design takeaways
-
-1. No randomization equals honest evaluation. In the earlier design, a CSPRNG picked the
-   excerpt, so scores partly measured luck-of-the-draw context. Here, the user bounds the
-   span, so the score measures only the writing against text the user demonstrably located.
-2. Uniqueness gating is the integrity check. A fragment matching exactly once across 80k
-   words cannot be guessed or pasted from a summary. It forces genuine familiarity with
-   the physical reading.
-3. Echo-before-write converts a memory claim into a verified contract: fragments confirmed,
-   then span revealed, then pen required.
-4. Failure modes are informative. Typos re-prompt with the offending string quoted. A 503
-   on the model cascade retried once and succeeded transparently without user action.
-5. The loop is iterative by design. Both attempts persist to .state/<USER_ID>.json, so the
-   before/after pair becomes a tracked clarity trend — the whole point of the practice.
+Across the three rounds of this run, your scores held steady at 22 before dropping to 14, while your strongest metric was Motif Reuse (averaging 5) and your weakest was Style Alignment (averaging 3). To improve in your next round, focus strictly on capturing the authentic cadence and elevated diction of the target author rather than relying on clunky phrasing or modern paraphrasing.
+```
