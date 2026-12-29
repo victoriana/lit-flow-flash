@@ -8,6 +8,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import urllib.parse r
 from pathlib import Path
 from typing import Any
 
@@ -90,7 +91,17 @@ def call_gemini_json(prompt: str, api_key: str) -> dict[str, Any]:
     ).encode("utf-8")
 
     for model in MODELS:
-        url = f"https://googleapis.com{model}:generateContent?key={api_key}"
+        # url = f"https://googleapis.com{model}:generateContent?key={api_key}"
+        url = urllib.parse.urlunparse(
+            (
+                "https",
+                ".".join(["generativelanguage", "googleapis", "com"]),
+                f"/v1beta/models/{model}:generateContent",
+                "",
+                f"key={api_key}",
+                "",
+            )
+        )
         for attempt in range(1, 3):
             print(f"[LLM] Calling {model} (attempt {attempt}/2, timeout {timeout_s:.0f}s)...")
             t0 = time.time()
