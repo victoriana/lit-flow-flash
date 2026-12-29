@@ -90,7 +90,10 @@ pip install -r requirements.txt
 ```
 2. Set your Google Gemini API key:
 ```bash
-    export GEMINI_API_KEY="your_api_key_here"
+    # one time
+    echo 'export GEMINI_API_KEY="your_api_key_here" >> ~/.bashrc
+    # subsequently only do this
+     ~/.bashrc
 ```
    (On Windows PowerShell: $env:GEMINI_API_KEY="your_api_key_here")
 
