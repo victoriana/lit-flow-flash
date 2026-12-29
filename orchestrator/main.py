@@ -8,7 +8,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-import urllib.parse r
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
