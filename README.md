@@ -102,9 +102,9 @@ pip install -r requirements.txt
 ### Example CLI Shortcuts
 
 ```bash
-npm run warm                  # pre-warm Udolpho and Gatsby
-USER_ID=alex npm start        # save rounds to .state/alex.json
-npm run typecheck             # verify TypeScript types
+python warm.py              # pre-warm Udolpho and Gatsby
+USER_ID=alex python main.py # save rounds to .state/alex.json
+mypy orchestrator/          # verify Python types
 ```
 ## Scoring & State
 
