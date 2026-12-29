@@ -145,6 +145,22 @@ Gemini evaluates each epigram on five metrics (0–10 scale):
 
 Sessions are saved to `.state/<USER_ID>.json` with `form: "epigram"`, `sourceMode: "verbatim-canon-random"`, `gutenbergId`, boundary sentences, excerpt, submission, word count, and evaluation scores. Legacy `.state/*.json` records from earlier multi-form runs remain readable by `trends.ts` (or filterable via `strictEpigramOnly: true`).
 
+**NEXT STEPS:**
+Implementing Adaptive Passage Selection as a bounded tool-calling loop makes your system legitimately and unmistakably agentic, while keeping the rest of your app fast, predictable, and easy to understand.
+Here is why interviewers and hiring managers recognize this pattern immediately:
+• Autonomous Tool Use: You don't pre-fetch the user's history or search the book in Python before calling Gemini. Instead, you give Gemini a goal ("Pick a <=100-word excerpt tailored to this user's recent weaknesses") and two tools (read_user_history and search_passages).
+• Multi-Step Reasoning (Plan -> Act -> Observe):
+	• Step 1: Gemini decides to call read_user_history(user_id) and sees you scored 3/10 on Style Alignment in The Great Gatsby.
+	• Step 2: Gemini decides to call search_passages(book="gatsby", query="green light bay twilight cadence") to find a rhythm-heavy passage.
+	• Step 3: Gemini selects the best candidate, explains why it chose it for your practice, and terminates the loop.
+• Production Guardrail: If the agent reaches MAX_STEPS = 3 or hits an API timeout, it gracefully falls back to your existing sample_excerpt() function—so the user experience never breaks.
+
+What We'll Build (Plain Python, Zero Heavy Frameworks)
+
+We can add a single, readable file orchestrator/agent.py (~120 lines) that uses Gemini's native tools / functionDeclarations REST API (matching your existing urllib.request setup) and hooks into orchestrator/main.py right where sample_excerpt() is called—so pressing r can either ask the agent for another pick or fall back to random sampling.
+Ready for me to write orchestrator/agent.py and show you the exact 5-line hook in orchestrator/main.py to wire it in?
+
+
 ---
 
 ## What Makes This Special
