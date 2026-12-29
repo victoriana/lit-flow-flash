@@ -77,8 +77,9 @@ git pull origin main
 cd /c/Users/subspaceling/projects/lit-flow-flash
 git pull origin main
 # if you make a change perhaps using Visual Studio
-git add <filename>
-git commit
+git status
+git add .
+git commit -m "comment here"
 git push origin main
 ```
 
