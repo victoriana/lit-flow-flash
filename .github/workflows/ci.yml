@@ -1,39 +1,37 @@
 name: CI
+
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
   pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  go:
+  lint-and-test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        dir: [app, mcp-server]
-    defaults:
-      run:
-        working-directory: ${{ matrix.dir }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: ${{ matrix.dir }}/go.mod
-      - run: go build ./...
-      - run: go vet ./...
-      - run: go test ./...
 
-  typescript:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: orchestrator
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: orchestrator/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
+          python-version: "3.12"
+
+      - name: Install MCP server dependencies
+        run: pip install -r mcp-server/requirements.txt
+
+      - name: Install orchestrator dependencies
+        run: pip install -r orchestrator/requirements.txt
+
+      - name: Install eval engine dependencies
+        run: pip install -r eval-harness/engine/requirements.txt
+
+      - name: Lint with flake8
+        run: pip install flake8 && flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Test orchestrator imports
+        run: python -c "import sys; sys.path.insert(0, 'orchestrator'); import main"
