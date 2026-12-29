@@ -63,6 +63,25 @@ Word counts are strictly enforced by the CLI before submission to the evaluator.
 
 ### Installation & Run
 
+0. Pull code
+```bash
+# MinGW
+#
+# one-time
+cd /c/Users/subspaceling/projects
+git clone https://github.com/victoriana/ai-agent-scaffold
+cd /c/Users/subspaceling/projects/lit-flow-flash
+git pull origin main
+#
+# subsequent times
+cd /c/Users/subspaceling/projects/lit-flow-flash
+git pull origin main
+# if you make a change perhaps using Visual Studio
+git add <filename>
+git commit
+git push origin main
+```
+
 1. Install dependencies:
 ```bash
 pip install -r requirements.txt
