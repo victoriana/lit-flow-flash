@@ -145,6 +145,11 @@ Gemini evaluates each epigram on five metrics (0–10 scale):
 
 Sessions are saved to `.state/<USER_ID>.json` with `form: "epigram"`, `sourceMode: "verbatim-canon-random"`, `gutenbergId`, boundary sentences, excerpt, submission, word count, and evaluation scores. Legacy `.state/*.json` records from earlier multi-form runs remain readable by `trends.ts` (or filterable via `strictEpigramOnly: true`).
 
+
+## What Makes This Special
+
+Instead of an open-ended chat box or a manual boundary-hunting ritual, **lit-flow-flash** pairs low-friction excerpting (`r` to reroll, sentence-bounded <= 100 words) with a single high-leverage constraint (15–25 word epigrams) and strict post-round scoring. It acts as a cognitive gym for compression, cadence, and conversational precision.
+
 **NEXT STEPS:**
 Implementing Adaptive Passage Selection as a bounded tool-calling loop makes your system legitimately and unmistakably agentic, while keeping the rest of your app fast, predictable, and easy to understand.
 Here is why interviewers and hiring managers recognize this pattern immediately:
@@ -162,7 +167,3 @@ Ready for me to write orchestrator/agent.py and show you the exact 5-line hook i
 
 
 ---
-
-## What Makes This Special
-
-Instead of an open-ended chat box or a manual boundary-hunting ritual, **lit-flow-flash** pairs low-friction excerpting (`r` to reroll, sentence-bounded <= 100 words) with a single high-leverage constraint (15–25 word epigrams) and strict post-round scoring. It acts as a cognitive gym for compression, cadence, and conversational precision.
