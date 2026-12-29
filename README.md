@@ -36,7 +36,7 @@ The app draws verbatim excerpts from a closed two-book public-domain canon on Pr
 | *The Mysteries of Udolpho* | Ann Radcliffe | 1794 | [3268](https://www.gutenberg.org/ebooks/3268) |
 | *The Great Gatsby* | F. Scott Fitzgerald | 1925 | [64317](https://www.gutenberg.org/ebooks/64317) |
 
-Pre-warm the corpus once with `npm run warm` to download, clean, and cache both texts under `CORPUS_DIR` (`.corpus/cache`).
+Pre-warm the corpus once with python warm.py (or uv run warm.py / pip run warm.py) to download, clean, and cache both texts under CORPUS_DIR (.corpus/cache).
 
 ## Form
 
@@ -50,10 +50,10 @@ Word counts are strictly enforced by the CLI before submission to the evaluator.
 
 | Component | Runtime | Role | Key Files |
 |---|---|---|---|
-| **Orchestrator** | TypeScript (`tsx`) | Interactive CLI, random sentence-bounded excerpt slicer, epigram validation, Gemini evaluation, state saving, run trend summary | `orchestrator/src/run.ts` |
-| **Trends** | TypeScript | Session loading, metric aggregation, canon work counts, legacy state compatibility | `orchestrator/src/trends.ts` |
-| **MCP Server** | Go *(legacy/optional)* | Earlier MCP service layer from the initial prototype | `mcp-server/main.go`, `app/main.go` |
-| **Eval Harness** | TypeScript + Python *(legacy)* | Earlier batch evaluation runner | `eval-harness/run-eval.ts`, `eval-harness/engine/evaluator.py` |
+| **Orchestrator** | Python | Interactive CLI, random sentence-bounded excerpt slicer, epigram validation, Gemini evaluation, state saving, run trend summary | `main.py`, `orchestrator/*.py` |
+| **Trends** | Python | Session loading, metric aggregation, canon work counts, legacy state compatibility | `orchestrator/trends.py` |
+| **MCP Server** | Go *(removed)* | Earlier MCP service layer from the initial prototype | `mcp-server/main.go`, `app/main.go` |
+| **Eval Harness** | Python | Batch evaluation runner | `eval-harness/engine/evaluator.py` |
 
 ## Quick Start
 
@@ -66,8 +66,9 @@ Word counts are strictly enforced by the CLI before submission to the evaluator.
 
 1. Install dependencies:
 ```bash
-cd orchestrator
-npm install
+pip install -r requirements.txt
+# or: pip install -e .
+# or: uv sync
 ```
 2. Set your Google Gemini API key:
 ```bash
@@ -77,17 +78,16 @@ npm install
 
 3. Pre-warm the corpus (downloads and caches all six novels):
 ```bash
-    npm run warm
+    python warm.py          # or: python -m lit_flow.warm
 ```
 4. Start an epigram session:
 ```bash
-    npm start
+    python main.py          # or: python -m lit_flow
 ```
 5. Typecheck:
 ```bash
-    npm run typecheck
+   mypy orchestrator/      # or: pyright, ruff check
 ```
-
 
 ## Configuration
 
