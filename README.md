@@ -52,7 +52,6 @@ Word counts are strictly enforced by the CLI before submission to the evaluator.
 |---|---|---|---|
 | **Orchestrator** | Python | Interactive CLI, random sentence-bounded excerpt slicer, epigram validation, Gemini evaluation, state saving, run trend summary | `main.py`, `orchestrator/*.py` |
 | **Trends** | Python | Session loading, metric aggregation, canon work counts, legacy state compatibility | `orchestrator/trends.py` |
-| **MCP Server** | Go *(removed)* | Earlier MCP service layer from the initial prototype | `mcp-server/main.go`, `app/main.go` |
 | **Eval Harness** | Python | Batch evaluation runner | `eval-harness/engine/evaluator.py` |
 
 ## Quick Start
