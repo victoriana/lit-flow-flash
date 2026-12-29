@@ -1,0 +1,2 @@
+# No external dependencies needed — uses only stdlib
+# (urllib, json, os, pathlib, time, sys)
