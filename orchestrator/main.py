@@ -2,249 +2,317 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import sys
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-# --- Paths & Config ---
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DATASETS_DIR = REPO_ROOT / "datasets"
-TEXTS_DIR = DATASETS_DIR / "texts"
-HISTORY_DIR = DATASETS_DIR / "history"
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-DEFAULT_TEXT_ID = os.getenv("TEXT_ID", "gatsby")
-DEFAULT_CHUNKS = int(os.getenv("CHUNKS", "3"))
-DEFAULT_CHUNK_OFFSET = int(os.getenv("CHUNK_OFFSET", "0"))
-DEFAULT_MIN_WORDS = int(os.getenv("MIN_WORDS", "95"))
-DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+from orchestrator.trends import METRICS, append_session, summarize_run  # noqa: E402
+from warm import CANON, ensure_book_cached  # noqa: E402
 
+EXIT_COMMANDS = {"exit", "quit", ":q"}
+MIN_EPIGRAM_WORDS = 15
+MAX_EPIGRAM_WORDS = 25
+MAX_EXCERPT_WORDS = 100
 
-@dataclass(frozen=True)
-class OrchestratorConfig:
-    text_id: str = DEFAULT_TEXT_ID
-    chunks: int = DEFAULT_CHUNKS
-    chunk_offset: int = DEFAULT_CHUNK_OFFSET
-    min_words: int = DEFAULT_MIN_WORDS
-    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    gemini_model: str = DEFAULT_GEMINI_MODEL
-    timeout_seconds: float = 30.0
-    max_retries: int = 2
+MODEL_CASCADE = [
+    os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
+    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
+]
+MODELS = list(dict.fromkeys(m.strip() for m in MODEL_CASCADE if m and m.strip()))
 
 
-def load_text(text_id: str, texts_dir: Path = TEXTS_DIR) -> str:
-    """Load a source passage from datasets/texts/<text_id>.txt."""
-    text_file = texts_dir / f"{text_id}.txt"
-    if not text_file.exists():
-        raise FileNotFoundError(f"Text file not found: {text_file}")
-    return text_file.read_text(encoding="utf-8")
+def is_exit(text: str) -> bool:
+    return text.strip().lower() in EXIT_COMMANDS
 
 
-def chunk_text(full_text: str, num_chunks: int, offset: int = 0) -> list[str]:
-    """Split text into sentence-based chunks."""
-    if num_chunks <= 0:
-        return []
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", full_text.strip()) if s.strip()]
+def split_sentences(text: str) -> list[str]:
+    cleaned = re.sub(r"\s+", " ", text).strip()
+    raw_sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z\"“‘'])", cleaned)
+    return [s.strip() for s in raw_sentences if len(s.split()) >= 4]
+
+
+def sample_excerpt(sentences: list[str], max_words: int = MAX_EXCERPT_WORDS) -> tuple[str, str, str]:
+    """Slice a random sentence-bounded passage up to max_words."""
     if not sentences:
-        return []
+        return "", "", ""
 
-    chunk_size = max(1, len(sentences) // num_chunks)
-    chunks: list[str] = []
-    for i in range(num_chunks):
-        start = i * chunk_size + offset
-        end = start + chunk_size
-        if start < len(sentences):
-            chunks.append(" ".join(sentences[start:end]))
-    return chunks
+    for _ in range(50):
+        start_idx = random.randint(0, len(sentences) - 1)
+        chosen: list[str] = []
+        word_total = 0
+        for s in sentences[start_idx:]:
+            w = len(s.split())
+            if word_total + w <= max_words:
+                chosen.append(s)
+                word_total += w
+            else:
+                break
+        if len(chosen) >= 1 and word_total >= 40:
+            return " ".join(chosen), chosen[0], chosen[-1]
+
+    first = " ".join(sentences[0].split()[:max_words])
+    return first, first, first
 
 
-def _extract_json_object(raw_text: str) -> dict[str, Any] | None:
-    """Extract a JSON object from plain text or markdown code fences."""
-    cleaned = raw_text.strip()
-    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
+def _extract_json(raw: str) -> dict[str, Any] | None:
+    text = raw.strip()
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, flags=re.DOTALL)
     if fenced:
-        cleaned = fenced.group(1)
+        text = fenced.group(1)
     else:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            cleaned = cleaned[start : end + 1]
-
+        s, e = text.find("{"), text.rfind("}")
+        if s != -1 and e > s:
+            text = text[s : e + 1]
     try:
-        parsed = json.loads(cleaned)
+        parsed = json.loads(text)
         return parsed if isinstance(parsed, dict) else None
     except json.JSONDecodeError:
         return None
 
 
-def get_gemini_score(
-    user_drabble: str,
-    source_passage: str,
-    *,
-    api_key: str | None = None,
-    model: str | None = None,
-    timeout_seconds: float = 30.0,
-    max_retries: int = 2,
-) -> dict[str, Any]:
-    """Score a drabble against a source passage using Gemini.
-
-    Kept compatible with eval-harness/run_eval.py:
-        from orchestrator.main import get_gemini_score
-    """
-    resolved_key = (api_key or os.getenv("GEMINI_API_KEY", "")).strip()
-    resolved_model = (model or os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)).strip()
-
-    if not resolved_key:
-        return {"error": "GEMINI_API_KEY is not set"}
-
-    prompt = (
-        "You are an honest, fact-based literary coach. Score this 100-word drabble "
-        "against the source passage it was inspired by.\n\n"
-        f"SOURCE PASSAGE:\n{source_passage}\n\n"
-        f"USER DRABBLE:\n{user_drabble}\n\n"
-        "Score on three metrics (0-100 each):\n"
-        "1. style_alignment: Sentence rhythm, vocabulary, and cadence match\n"
-        "2. motif_recall: Retention of environmental details, objects, or themes\n"
-        "3. creative_transposition: Intentional, imaginative variation from imitation\n\n"
-        "Return ONLY a JSON object with keys: style_alignment, motif_recall, "
-        "creative_transposition, and feedback."
-    )
-
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{resolved_model}:generateContent?key={resolved_key}"
-    )
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"},
-    }
-    body = json.dumps(payload).encode("utf-8")
-
-    last_error = "Unknown error"
-    for attempt in range(max_retries + 1):
-        req = urllib.request.Request(
-            url,
-            data=body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-
-            candidates = data.get("candidates") or []
-            parts = (
-                candidates[0]
-                .get("content", {})
-                .get("parts", [])
-                if candidates
-                else []
-            )
-            text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
-            parsed = _extract_json_object(text)
-            if parsed is not None:
-                return parsed
-            last_error = f"Could not parse Gemini JSON response: {text[:200]}"
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            last_error = str(exc)
-
-        if attempt < max_retries:
-            time.sleep(0.5 * (2**attempt))
-
-    return {"error": last_error}
-
-
-def save_score(
-    text_id: str,
-    session_id: str,
-    scores: dict[str, Any],
-    history_dir: Path = HISTORY_DIR,
-) -> Path:
-    """Append evaluation scores to datasets/history/<text_id>_history.json."""
-    history_dir.mkdir(parents=True, exist_ok=True)
-    history_file = history_dir / f"{text_id}_history.json"
-
-    if history_file.exists():
-        history = json.loads(history_file.read_text(encoding="utf-8"))
-        if not isinstance(history, dict) or not isinstance(history.get("sessions"), list):
-            history = {"sessions": []}
-    else:
-        history = {"sessions": []}
-
-    history["sessions"].append(
+def call_gemini_json(prompt: str, api_key: str) -> dict[str, Any]:
+    timeout_s = max(1.0, float(os.getenv("LLM_TIMEOUT_MS", "25000")) / 1000.0)
+    payload = json.dumps(
         {
-            "session_id": session_id,
-            "text_id": text_id,
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json"},
+        }
+    ).encode("utf-8")
+
+    for model in MODELS:
+        url = f"https://googleapis.com{model}:generateContent?key={api_key}"
+        for attempt in range(1, 3):
+            print(f"[LLM] Calling {model} (attempt {attempt}/2, timeout {timeout_s:.0f}s)...")
+            t0 = time.time()
+            req = urllib.request.Request(
+                url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                    elapsed = time.time() - t0
+                    body = json.loads(resp.read().decode("utf-8"))
+                parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+                parsed = _extract_json(text)
+                if parsed is not None:
+                    print(f"[LLM] {model} responded in {elapsed:.1f}s.")
+                    return parsed
+                print(f"[LLM] {model} returned unparseable JSON after {elapsed:.1f}s.")
+                break
+            except urllib.error.HTTPError as exc:
+                elapsed = time.time() - t0
+                err_body = exc.read().decode("utf-8", errors="replace")
+                print(f"[LLM] {model} failed after {elapsed:.1f}s (status={exc.code}): {err_body[:240]}")
+                if exc.code == 503 and attempt < 2:
+                    print(f"[503 Busy] Retrying {model} in 1s...")
+                    time.sleep(1.0)
+                    continue
+                break
+            except Exception as exc:
+                elapsed = time.time() - t0
+                print(f"[LLM] {model} failed after {elapsed:.1f}s (status=unknown): {exc}")
+                break
+
+    raise RuntimeError("All Gemini models in fallback cascade failed.")
+
+
+def evaluate_epigram(epigram: str, excerpt: str, book: dict[str, Any], api_key: str) -> dict[str, Any]:
+    prompt = (
+        f"You are an honest, fact-based literary coach evaluating a 15-25 word EPIGRAM "
+        f"inspired by an excerpt from '{book['title']}' by {book['author']}.\n\n"
+        f"SOURCE EXCERPT:\n{excerpt}\n\n"
+        f"STUDENT EPIGRAM:\n{epigram}\n\n"
+        "Score each of the 5 metrics from 0 to 10 (integers):\n"
+        "1. style_alignment: Voice and cadence echo of the source author\n"
+        "2. motif_reuse: Subtle reinterpretation of symbols, images, or tensions from the excerpt\n"
+        "3. precision: Exactness of word choice and phrasing\n"
+        "4. concision: Zero wasted filler; sage insight allowed, edict-like commands (never/always/must) penalized\n"
+        "5. originality: Fresh transformation (penalize verbatim copying from the excerpt)\n\n"
+        "Return ONLY a JSON object with integer keys: style_alignment, motif_reuse, precision, "
+        "concision, originality, and a concise 2-3 sentence string key: feedback."
+    )
+    raw = call_gemini_json(prompt, api_key)
+    scores: dict[str, int] = {}
+    for m in METRICS:
+        val = raw.get(m, 0)
+        try:
+            scores[m] = max(0, min(10, int(round(float(val)))))
+        except (TypeError, ValueError):
+            scores[m] = 0
+    return {
+        "scores": scores,
+        "total_score": sum(scores.values()),
+        "feedback": str(raw.get("feedback", "No feedback provided.")).strip(),
+    }
+
+
+def generate_closing_comment(run_sessions: list[dict[str, Any]], api_key: str) -> str:
+    stats = summarize_run(run_sessions)
+    if stats.get("rounds", 0) == 0:
+        return ""
+    prompt = (
+        "You are a concise literary coach summarizing a student's epigram practice run.\n"
+        f"Stats: {json.dumps(stats)}\n"
+        "Write a single 2-sentence closing trend comment mentioning score progression across rounds, "
+        "strongest and weakest criteria with averages, and one concrete focus for the next round. "
+        'Return ONLY JSON: {"comment": "..."}'
+    )
+    try:
+        res = call_gemini_json(prompt, api_key)
+        return str(res.get("comment", "")).strip()
+    except Exception:
+        return (
+            f"Across {stats['rounds']} round(s), your scores were {stats['totals']}. "
+            f"Strongest: {stats['strongest']}; focus next on {stats['weakest']}."
+        )
+
+
+def choose_book() -> dict[str, Any] | None:
+    print("\nChoose a book:")
+    for idx, b in enumerate(CANON, start=1):
+        print(f'  {idx}) "{b["title"]}" ({b["year"]}) — {b["author"]}')
+
+    while True:
+        choice = input('\nSelect [1-2] or title (or type "exit"): ').strip()
+        if is_exit(choice):
+            return None
+        if choice in {"1", "2"}:
+            return CANON[int(choice) - 1]
+        for b in CANON:
+            if choice.lower() in b["title"].lower() or choice.lower() in b["author"].lower():
+                return b
+        print('Invalid selection. Enter 1, 2, a title, or "exit".')
+
+
+def main() -> int:
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        sys.stderr.write("Error: Set GEMINI_API_KEY environment variable.\n")
+        return 1
+
+    user_id = os.getenv("USER_ID", "default").strip() or "default"
+    book_sentences: dict[str, list[str]] = {}
+    run_sessions: list[dict[str, Any]] = []
+    round_num = 1
+
+    while True:
+        print("\n==========================================")
+        print(f"      L I T - F L O W - F L A S H  (R{round_num})")
+        print('      (Type "exit" at any prompt to quit)')
+        print("==========================================")
+
+        book = choose_book()
+        if book is None:
+            break
+
+        if book["key"] not in book_sentences:
+            path = ensure_book_cached(book)
+            book_sentences[book["key"]] = split_sentences(path.read_text(encoding="utf-8"))
+
+        sentences = book_sentences[book["key"]]
+        aborted = False
+
+        while True:
+            excerpt, start_sent, end_sent = sample_excerpt(sentences, MAX_EXCERPT_WORDS)
+            word_len = len(excerpt.split())
+            print(f"\n--- EXCERPT ({word_len} / {MAX_EXCERPT_WORDS} words max) ---")
+            print(excerpt)
+            print("-" * 50)
+            action = input('Press [Enter] to write your epigram, "r" to reroll, or "exit": ').strip()
+            if is_exit(action):
+                aborted = True
+                break
+            if action.lower() in {"r", "reroll"}:
+                continue
+            break
+
+        if aborted:
+            break
+
+        print(f"\nForm: Epigram — {MIN_EPIGRAM_WORDS}–{MAX_EPIGRAM_WORDS} words (single focused flash insight; sage allowed, avoid edicts)")
+        epigram = ""
+        while True:
+            draft = input(f'\nDraft your epigram ({MIN_EPIGRAM_WORDS}–{MAX_EPIGRAM_WORDS} words, or type "exit"):\n> ').strip()
+            if is_exit(draft):
+                aborted = True
+                break
+            wc = len(draft.split())
+            if wc < MIN_EPIGRAM_WORDS or wc > MAX_EPIGRAM_WORDS:
+                print(f"Word count error: Must be {MIN_EPIGRAM_WORDS}–{MAX_EPIGRAM_WORDS} words (you wrote {wc}). Try again.")
+                continue
+            epigram = draft
+            break
+
+        if aborted:
+            break
+
+        print("\nEvaluating epigram...")
+        try:
+            eval_res = evaluate_epigram(epigram, excerpt, book, api_key)
+        except Exception as exc:
+            print(f"Evaluation failed: {exc}")
+            continue
+
+        scores = eval_res["scores"]
+        total = eval_res["total_score"]
+        feedback = eval_res["feedback"]
+
+        print("\n==========================================")
+        print(f" SCORE: {total} / 50")
+        print("==========================================")
+        print(f"Style Alignment: {scores['style_alignment']}/10")
+        print(f"Motif Reuse:     {scores['motif_reuse']}/10")
+        print(f"Precision:       {scores['precision']}/10")
+        print(f"Concision:       {scores['concision']}/10")
+        print(f"Originality:     {scores['originality']}/10")
+        print(f"\nFEEDBACK:\n{feedback}")
+        print("==========================================")
+
+        session_record = {
+            "form": "epigram",
+            "sourceMode": "verbatim-canon-random",
+            "book": book["title"],
+            "author": book["author"],
+            "gutenbergId": book["pg_id"],
+            "startSentence": start_sent,
+            "endSentence": end_sent,
+            "excerpt": excerpt,
+            "submission": epigram,
+            "wordCount": len(epigram.split()),
             "scores": scores,
+            "total_score": total,
+            "feedback": feedback,
             "timestamp": time.time(),
         }
-    )
+        state_path = append_session(session_record, user_id=user_id)
+        run_sessions.append(session_record)
+        print(f"\nSession saved to {state_path}")
 
-    history_file.write_text(json.dumps(history, indent=2), encoding="utf-8")
-    return history_file
+        cont = input('\nPress [Enter] for another round, or type "exit": ').strip()
+        if is_exit(cont):
+            break
+        round_num += 1
 
+    print("\nExiting cleanly...")
+    if run_sessions:
+        comment = generate_closing_comment(run_sessions, api_key)
+        print("\n==========================================")
+        print(f" CLOSING TREND COMMENT (THIS RUN: {len(run_sessions)} ROUNDS)")
+        print("==========================================")
+        print(comment)
 
-def run_loop(config: OrchestratorConfig | None = None) -> int:
-    """Main interactive orchestrator loop: Read -> Write -> Judge."""
-    cfg = config or OrchestratorConfig()
-    if not cfg.gemini_api_key:
-        sys.stderr.write("Error: Set GEMINI_API_KEY environment variable\n")
-        return 1
-
-    print("=" * 60)
-    print("  lit-flow-flash — Orchestrator (Python)")
-    print("=" * 60)
-
-    print(f"\nLoading text: {cfg.text_id}")
-    full_text = load_text(cfg.text_id)
-    chunks = chunk_text(full_text, cfg.chunks, cfg.chunk_offset)
-    if not chunks:
-        sys.stderr.write("Error: No chunks produced from source text\n")
-        return 1
-
-    for i, chunk in enumerate(chunks):
-        preview = chunk[:500] + "..." if len(chunk) > 500 else chunk
-        print(f"\n--- Chunk {i + 1}/{len(chunks)} ---\n{preview}")
-
-    input("\nPress Enter when you're ready to write...")
-
-    print("\nWrite your ~100-word drabble from memory.")
-    drabble = input("\nYour drabble:\n> ").strip()
-
-    word_count = len(drabble.split())
-    if word_count < cfg.min_words:
-        print(f"Warning: {word_count} words (minimum: {cfg.min_words}).")
-
-    print("\nScoring drabble against source passage...")
-    scores = get_gemini_score(
-        drabble,
-        chunks[0],
-        api_key=cfg.gemini_api_key,
-        model=cfg.gemini_model,
-        timeout_seconds=cfg.timeout_seconds,
-        max_retries=cfg.max_retries,
-    )
-
-    print("\n" + "=" * 60)
-    print("  EVALUATION RESULTS")
-    print("=" * 60)
-    if "error" in scores:
-        print(f"Error: {scores['error']}")
-    else:
-        print(f"  Style Alignment:        {scores.get('style_alignment', 'N/A')}/100")
-        print(f"  Motif Recall:           {scores.get('motif_recall', 'N/A')}/100")
-        print(f"  Creative Transposition: {scores.get('creative_transposition', 'N/A')}/100")
-        print(f"\n  Feedback: {scores.get('feedback', 'N/A')}")
-
-    session_id = f"session_{int(time.time())}"
-    saved_path = save_score(cfg.text_id, session_id, scores)
-    print(f"\nSession saved to {saved_path}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(run_loop())
+    raise SystemExit(main())
